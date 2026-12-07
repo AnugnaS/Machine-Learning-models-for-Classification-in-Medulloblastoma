@@ -1,5 +1,5 @@
 #================================================================================================================================#
-# ----------------------- RNAseq ML models------------------------------------------
+# ----------------------- RNAseq ML models-----------------------------------------------------
 #===============================================================================================================================#
 
 # This script includes loading of samplesheets and RNA count data, including pre split batch-corrected, pre-processed train and test sets and selected feature sets
@@ -237,7 +237,7 @@ RF_train_NMB<-maintrain(betas.. = train_NMB[,!colnames(train_NMB) %in% "histo"],
                         y.. = train_NMB$histo,
                         seed = 42,
                         method = "RF",
-                        ntrees = 100, 
+                        ntrees = 500, 
                         feature_sel = FALSE,
                         bal_training = FALSE,
                         topfeaturenumber = NULL, 
@@ -444,7 +444,7 @@ for (algo in names(models)){
         model = model,
         test_data = test_data, 
         test_data_name = "Test RNAseq",
-        calibrated = FALSE,
+        calibrated = FALSE, 
         train_set_name = "Train NMB RNAseq",
         true_test_labels = test_pheno$Histology,
         model_name = algo_names[[algo]],
@@ -490,9 +490,9 @@ for (algo in names(models)){
       cohort            = "Cohort",   
       column_for_panel  = "LCA",
       continuum         = "LCA",
-      heatmap_label     = paste0( algo_names[[algo]], "for classification of histopathology,\ntrained on NMB RNAseq_",feature_label, "_and tested on non-CPR RNAseq cohorts"),
+      heatmap_label     = paste0( algo_names[[algo]], " for classification of histopathology,\ntrained on NMB RNAseq_",feature_label, "_and tested on non-CPR RNAseq cohorts"),
       heatmap_panel     = FALSE,
-      file_id           = paste0(algo, "_com_ref_cal"),
+      file_id           = paste0(algo, "_", feature_sel, "_com_ref"),
       save_in           = file.path(path.expand(save_dir))
     )
   }
@@ -536,8 +536,6 @@ p_grouped_auc <- ggplot(final_test_mat_summary, aes(x = algorithm, y = macro_auc
   theme_minimal() 
 
 ggsave("~/Thesis_models/RNA_dir/Imb_Train_NMB/Combat-ref/auc_comparision.png", plot = p_grouped_auc, width = 7, height = 5, dpi = 300)
-
-
 
 
 #-------Caret Models with cross validation, on top 10k genes - on Train NMB corrected with limma------------------
@@ -602,7 +600,7 @@ svm_grid <- expand.grid(
 
 # Parallel Processing 
 
-n_cores<-20
+n_cores<-15
 
 clusters <-makeForkCluster(n_cores)
 
@@ -694,7 +692,7 @@ RF_train_NMB<-maintrain(betas.. = train_mat_limma[,!colnames(train_mat_limma) %i
                         y.. = train_mat_limma$histo,
                         seed = 42,
                         method = "RF",
-                        ntrees = 100, 
+                        ntrees = 500, 
                         feature_sel = FALSE,
                         bal_training = FALSE,
                         topfeaturenumber = NULL, 
@@ -766,11 +764,12 @@ devtools::load_all("~/methylClass-fork")
 
 library(doParallel)
 
+n_cores  <- 15
+
 clusters <-makeForkCluster(n_cores)
 
 registerDoParallel(clusters)
 
-n_cores  <- 15
 clusters <- makeForkCluster(n_cores)
 registerDoParallel(clusters)
 
@@ -807,18 +806,18 @@ run_xgb <- function(betas_df, y, out_file) {
 
 tryCatch({
   
-  # XGB_sd_10k <- run_xgb(train_NMB_sd_10k_limma,
-  #                       train_NMB_sd_10k_limma$histo,
-  #                       "~/Thesis_models/RNA_dir/RNA_models/limma/Imb_XGB_sd_10k_limma.rds")
-  # 
-  # XGB_mad_10k <- run_xgb(train_NMB_mad_10k_limma,
-  #                        train_NMB_mad_10k_limma$histo,     
-  #                        "~/Thesis_models/RNA_dir/RNA_models/limma/Imb_XGB_mad_10k_limma.rds")
-  # 
+  XGB_sd_10k <- run_xgb(train_NMB_sd_10k_limma,
+                        train_NMB_sd_10k_limma$histo,
+                        "~/Thesis_models/RNA_dir/RNA_models/limma/Imb_XGB_sd_10k_limma.rds")
+
+  XGB_mad_10k <- run_xgb(train_NMB_mad_10k_limma,
+                         train_NMB_mad_10k_limma$histo,
+                         "~/Thesis_models/RNA_dir/RNA_models/limma/Imb_XGB_mad_10k_limma.rds")
+
   # all probes
-  
-  XGB_train_NMB <- run_xgb(train_NMB_mat_limma,
-                           train_NMB_mat_limma$histo,
+
+    XGB_train_NMB <- run_xgb(train_mat_limma,
+                           train_mat_limma$histo,
                            "~/Thesis_models/RNA_dir/RNA_models/limma/Imb_XGB_NMB_allprobes_limma.rds")
   
 }, finally = {
@@ -858,7 +857,7 @@ models<-setNames(lapply(algos,load_models,model_dir = "~/Thesis_models/RNA_dir/R
 
 # Testing on test NMB 
 
-save_dir <- "~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/"
+save_dir <- "~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/Calibrated/"
 
 dir.create(path.expand(save_dir), recursive = TRUE, showWarnings = FALSE)
 
@@ -902,8 +901,9 @@ for (algo in names(models)){
       test_and_evaluate(
         model = model,
         test_data = test_data, 
-        test_data_name = "Test RNAseq",
-        calibrated = FALSE,
+        test_data_name = "Test RNAseq-calibrated",
+        calibrated = TRUE,
+        calibration_method = "MR",
         train_set_name = "Train NMB RNAseq-limma",
         true_test_labels = test_pheno$Histology,
         model_name = algo_names[[algo]],
@@ -949,9 +949,9 @@ for (algo in names(models)){
       cohort            = "Cohort",   
       column_for_panel  = "LCA",
       continuum         = "LCA",
-      heatmap_label     = paste0( algo_names[[algo]], "for classification of histopathology,\ntrained on NMB RNAseq batch corrected with limma_",feature_label, "_and tested on non-CPR RNAseq cohorts"),
+      heatmap_label     = paste0( algo_names[[algo]], " for classification of histopathology,\ntrained on NMB RNAseq batch corrected with limma_",feature_label, "_and tested on non-CPR RNAseq cohorts"),
       heatmap_panel     = FALSE,
-      file_id           = paste0(algo, "_limma_cal"),
+      file_id           = paste0(algo, "_", feature_sel, "_limma"),
       save_in           = file.path(path.expand(save_dir))
     )
   }
@@ -981,7 +981,7 @@ p_grouped_recall <- ggplot(final_test_mat_summary, aes(x = algorithm, y = macro_
   scale_y_continuous(limits = c(0, 1), expand = expansion(mult = c(0, 0.2))) +
   theme_minimal()
 
-ggsave("~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/recall_comparision.png", plot = p_grouped_recall, width = 7, height = 5, dpi = 300)
+ggsave("~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/Calibrated/recall_comparision.png", plot = p_grouped_recall, width = 7, height = 5, dpi = 300)
 
 
 
@@ -994,14 +994,33 @@ p_grouped_auc <- ggplot(final_test_mat_summary, aes(x = algorithm, y = macro_auc
   scale_y_continuous(limits = c(0, 1), expand = expansion(mult = c(0, 0.2))) +
   theme_minimal() 
 
-ggsave("~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/auc_comparision.png", plot = p_grouped_auc, width = 7, height = 5, dpi = 300)
+ggsave("~/Thesis_models/RNA_dir/Imb_Train_NMB/limma/Calibrated/auc_comparision.png", plot = p_grouped_auc, width = 7, height = 5, dpi = 300)
 
 
 #-----------------Splitting CPR NMB Cohort to train and test models on CPR cohorts---------------------------
 
+FS_dir<-"~/Thesis_models/RNA_dir/FS/"
+
+RNA_dir<-"~/Thesis_models/RNA_dir/"
+
+dir.create(FS_dir,showWarnings = FALSE, recursive = TRUE)
+
+train_NMB<-readRDS(file.path(path.expand(RNA_dir), "Train_RNAseq.rds")) #batch-corrected with limma
+
+train_pheno<-as.data.frame(colData(readRDS(file.path(path.expand(RNA_dir),"Train_RNAseq_vst.rds"))))
+
+test_mat<-readRDS(file.path(path.expand(RNA_dir), "Test_RNAseq.rds")) 
+
+test_pheno<-as.data.frame(colData(readRDS(file.path(path.expand(RNA_dir),"Test_RNAseq_vst.rds"))))
+
+test_pheno<-test_pheno[match(rownames(test_mat), test_pheno$Sample_ID),]
+
 NMB_Final_Cohort<-readRDS("~/NMB/NMB_Final_Cohort_26.rds")
 
+train_pheno<-train_pheno[train_pheno$Sample_ID %in% NMB_Final_Cohort$Sample_ID2,]
+
 NMB_Final_Cohort<-NMB_Final_Cohort[match(train_pheno$Sample_ID, NMB_Final_Cohort$Sample_ID2),]
+
 
 stopifnot(all(train_pheno$Sample_ID == NMB_Final_Cohort$Sample_ID2))
 
@@ -1013,15 +1032,18 @@ test_pheno_FS<-train_pheno[train_pheno$FS == "1",]
 
 train_non_FS<-train_NMB[match(train_pheno_non_FS$Sample_ID, rownames(train_NMB)),]
 
+
 test_FS<-train_NMB[match(test_pheno_FS$Sample_ID, rownames(train_NMB)),]
 
 # Training RF and SVM models on non-FS
 
+stopifnot(all(rownames(train_non_FS) == train_pheno_non_FS$Sample_ID))
+
 RF_train_non_FS<-maintrain(betas.. = train_non_FS[,!colnames(train_non_FS) %in% "histo"],
-                        y.. = train_non_FS$histo,
+                        y.. = train_pheno_non_FS$Histology,
                         seed = 42,
                         method = "RF",
-                        ntrees = 100, 
+                        ntrees = 500, 
                         feature_sel = FALSE,
                         bal_training = FALSE,
                         topfeaturenumber = NULL, 
@@ -1029,31 +1051,30 @@ RF_train_non_FS<-maintrain(betas.. = train_non_FS[,!colnames(train_non_FS) %in% 
                         calibrationmethod = c("MR","FLR","LR")
 )
 
-saveRDS(RF_train_non_FS,"~/Thesis_models/RNA_dir/RNA_models/Imb_RF_non_FS_all_probes.rds") 
+saveRDS(RF_train_non_FS,"~/Thesis_models/RNA_dir/FS/Imb_RF_non_FS_all_probes.rds") 
 
 
+RF_train_non_FS<-readRDS(file.path(path.expand(FS_dir), "Imb_RF_non_FS_all_probes.rds")) 
 
-RF_batch_corr<-readRDS(file.path(path.expand(batch_corr_dir), "RF_mol_batch_corr.rds")) 
+message("Testing and evaluating on Test FS")
 
-message("Testing and evaluating on Test NMB")
-
-if (all(rownames(test_NMB) == NMB_test_pheno$Sample_ID)) {
-  test_NMB_results_adj<- tryCatch(
+if (all(rownames(test_FS) == test_pheno_FS$Sample_ID)) {
+  test_FS_results<- tryCatch(
     test_and_evaluate (
-      model = RF_batch_corr,
+      model = RF_train_non_FS,
       method = "methylClass",
       calibrated = TRUE,
       calibration_method = "MR",
-      train_set_name = "Train NMB adjusted for Molecular Group",
-      test_data = test_NMB_adj,
-      test_data_name = "Test NMB",
-      true_test_labels = as.factor(NMB_test_pheno$CPR_Histology),
+      train_set_name = "NMB-non_FS",
+      test_data = test_FS,
+      test_data_name = "FS",
+      true_test_labels = as.factor(test_pheno_FS$Histology),
       model_name = "Random Forest",
-      save_in = file.path(path.expand(batch_corr_dir_2))
+      save_in = file.path(path.expand(FS_dir))
     ),
     error = function(e) {
       message(sprintf("FAILED [%s / %s]: %s",
-                      " Batch corr Random Forest trained on Train NMB", "Test NMB", conditionMessage(e)))
+                      "Random Forest trained on non-FS", "FS", conditionMessage(e)))
       NULL
     }
   )
@@ -1061,49 +1082,46 @@ if (all(rownames(test_NMB) == NMB_test_pheno$Sample_ID)) {
   stop("Mismatch in test set and test pheno Sample IDs")
 }
 
-Test_NMB_heatmap_batch_corr <- prob_heatmaps(
-  prob_df           = test_NMB_results_adj$pred_probs,
-  pred              = test_NMB_results_adj$pred_probs$pred,
-  test_pheno        = NMB_test_pheno,
+Test_FS_heatmap <- prob_heatmaps(
+  prob_df           = test_FS_results$pred_probs,
+  pred              = test_FS_results$pred_probs$pred,
+  test_pheno        = test_pheno_FS,
   sample_id_column  = "Sample_ID",
-  true_test_labels  = "CPR_Histology",
-  mol_group         = "Mol_group",
-  sub_group         = "sub_group",
-  MYC_status        = "MYC Status",
-  MYCN_status       = "MYCN Status",
+  true_test_labels  = "Histology",
+  mol_group         = "Group",
+  sub_group         = "Subgroup",
+  MYC_status        = "MYC",
+  MYCN_status       = "MYCN",
   OS                = "OS",
-  follow_up         = "Follow up years",
+  follow_up         = "Follow_up",
   Age               = "Age",
   continuum         = "LCA",
-  heatmap_label     = "Random Forest Model for classification of histopathology,\ntrained on 'Train NMB' after adjusting for Molecular group, tested on 'Test_NMB",
+  heatmap_label     = "Random Forest Model for classification of histopathology,\ntrained on 'non-FS', tested on 'Test_FS",
   heatmap_panel     = FALSE,
   column_for_panel  = "LCA",
-  file_id           = "RF_corr_test_NMB",
-  save_in           = file.path(path.expand(batch_corr_dir))
+  file_id           = "RF_non_FS",
+  save_in           = file.path(path.expand(FS_dir))
 )
 
-# On Cavalli
+# On other RNA cohorts 
 
-
-RF_batch_corr<-readRDS(file.path(path.expand(batch_corr_dir), "RF_mol_batch_corr.rds")) 
-
-if (all(rownames(Cavalli_betas) == Cavalli_pheno$Sample_ID)) {
-  test_Cavalli_results_adj<- tryCatch(
+if (all(rownames(test_mat) == test_pheno$Sample_ID)) {
+  test_other_results<- tryCatch(
     test_and_evaluate (
-      model = RF_batch_corr,
+      model = RF_train_non_FS,
       method = "methylClass",
       calibrated = TRUE,
       calibration_method = "MR",
-      train_set_name = "Train NMB Adjusted for Molecular Group",
-      test_data = Cavalli_adj,
-      test_data_name = "Cavalli",
-      true_test_labels = as.factor(Cavalli_pheno$histology),
+      train_set_name = "Train non-FS",
+      test_data = test_mat,
+      test_data_name = "Test RNA",
+      true_test_labels = as.factor(test_pheno$Histology),
       model_name = "Random Forest",
-      save_in = file.path(path.expand(batch_corr_dir_2))
+      save_in = file.path(path.expand(FS_dir))
     ),
     error = function(e) {
       message(sprintf("FAILED [%s / %s]: %s",
-                      " Batch corr Random Forest trained on Train NMB", "Cavalli", conditionMessage(e)))
+                      " Random Forest trained on non-FS", "Test RNA", conditionMessage(e)))
       NULL
     }
   )
@@ -1111,34 +1129,34 @@ if (all(rownames(Cavalli_betas) == Cavalli_pheno$Sample_ID)) {
   stop("Mismatch in test set and test pheno Sample IDs")
 }
 
-Test_Cavalli_heatmap_batch_corr <- prob_heatmaps(
-  prob_df           = test_Cavalli_results_adj$pred_probs,
-  pred              = test_Cavalli_results_adj$pred_probs$pred,
-  test_pheno        = Cavalli_pheno,
+Test_other_heatmap <- prob_heatmaps(
+  prob_df           = test_other_results$pred_probs,
+  pred              = test_other_results$pred_probs$pred,
+  test_pheno        = test_pheno,
   sample_id_column  = "Sample_ID",
-  true_test_labels  = "histology",
-  mol_group         = "Mol_grp",
-  sub_group         = "sub_grp",
-  MYC_status        = "MYC_Status",
-  MYCN_status       = "MYCN_Status",
-  OS                = "Dead",
-  follow_up         = "OS (years)",
+  true_test_labels  = "Histology",
+  mol_group         = "Group",
+  sub_group         = "Subgroup",
+  MYC_status        = "MYC",
+  MYCN_status       = "MYCN",
+  OS                = "OS",
+  follow_up         = "Follow_up",
   Age               = "Age",
   continuum         = "LCA",
-  heatmap_label     = "Random Forest Model for classification of histopathology,\ntrained on 'Train NMB' after adjusting for Molecular group, tested on 'Cavalli",
+  heatmap_label     = "Random Forest Model for classification of histopathology,\ntrained on 'Train non-FS', tested on and tested on non-CPR RNAseq cohorts",
   heatmap_panel     = FALSE,
   column_for_panel  = "LCA",
-  file_id           = "RF_corr_Cavalli",
-  save_in           = file.path(path.expand(batch_corr_dir))
+  file_id           = "RF_non_FS_test_RNA",
+  save_in           = file.path(path.expand(FS_dir))
 )
-
-
 
 
 # Support Vector Machine - 5 fold cross validation
 
+stopifnot(all(rownames(train_non_FS) == train_pheno_non_FS$Sample_ID))
+
 SVM_train_non_FS<-maintrain( betas.. = train_non_FS[,!colnames(train_non_FS) %in% "histo"],
-                          y.. = train_non_FS$histo,
+                          y.. = train_pheno_non_FS$Histology,
                           seed = 42,
                           method = "SVM",
                           modelcv = 5, #default
@@ -1151,6 +1169,101 @@ SVM_train_non_FS<-maintrain( betas.. = train_non_FS[,!colnames(train_non_FS) %in
                           calibrationmethod = c("MR","FLR","LR"))
 
 
-saveRDS(SVM_train_NMB,"~/Thesis_models/RNA_dir/RNA_models/Imb_SVM_non_FS_allprobes.rds") 
+saveRDS(SVM_train_non_FS,"~/Thesis_models/RNA_dir/FS/Imb_SVM_non_FS_allprobes.rds") 
 
+SVM_train_non_FS<-readRDS(file.path(path.expand(FS_dir), "Imb_SVM_non_FS_allprobes.rds")) 
+
+message("Testing and evaluating on Test NMB")
+
+if (all(rownames(test_FS) == test_pheno_FS$Sample_ID)) {
+  test_FS_results_SVM<- tryCatch(
+    test_and_evaluate (
+      model = SVM_train_non_FS,
+      method = "methylClass",
+      calibrated = TRUE,
+      calibration_method = "MR",
+      train_set_name = "NMB-non_FS",
+      test_data = test_FS,
+      test_data_name = "FS",
+      true_test_labels = as.factor(test_pheno_FS$Histology),
+      model_name = "Support Vector Machine",
+      save_in = file.path(path.expand(FS_dir))
+    ),
+    error = function(e) {
+      message(sprintf("FAILED [%s / %s]: %s",
+                      "SVM trained on non-FS", "FS", conditionMessage(e)))
+      NULL
+    }
+  )
+} else {
+  stop("Mismatch in test set and test pheno Sample IDs")
+}
+
+Test_FS_heatmap_SVM <- prob_heatmaps(
+  prob_df           = test_FS_results_SVM$pred_probs,
+  pred              = test_FS_results_SVM$pred_probs$pred,
+  test_pheno        = test_pheno_FS,
+  sample_id_column  = "Sample_ID",
+  true_test_labels  = "Histology",
+  mol_group         = "Group",
+  sub_group         = "Subgroup",
+  MYC_status        = "MYC",
+  MYCN_status       = "MYCN",
+  OS                = "OS",
+  follow_up         = "Follow_up",
+  Age               = "Age",
+  continuum         = "LCA",
+  heatmap_label     = "Support Vector Machine Model for classification of histopathology,\ntrained on 'non-FS', tested on 'Test_FS",
+  heatmap_panel     = FALSE,
+  column_for_panel  = "LCA",
+  file_id           = "SVM_non_FS",
+  save_in           = file.path(path.expand(FS_dir))
+)
+
+# On other RNA cohorts 
+
+if (all(rownames(test_mat) == test_pheno$Sample_ID)) {
+  test_other_results_SVM<- tryCatch(
+    test_and_evaluate (
+      model = RF_train_non_FS,
+      method = "methylClass",
+      calibrated = TRUE,
+      calibration_method = "MR",
+      train_set_name = "Train non-FS",
+      test_data = test_mat,
+      test_data_name = "Test RNA",
+      true_test_labels = as.factor(test_pheno$Histology),
+      model_name = "Support Vector Machine",
+      save_in = file.path(path.expand(FS_dir))
+    ),
+    error = function(e) {
+      message(sprintf("FAILED [%s / %s]: %s",
+                      " SVM trained on non-FS", "Test RNA", conditionMessage(e)))
+      NULL
+    }
+  )
+} else {
+  stop("Mismatch in test set and test pheno Sample IDs")
+}
+
+Test_other_heatmap_SVM <- prob_heatmaps(
+  prob_df           = test_other_results_SVM$pred_probs,
+  pred              = test_other_results_SVM$pred_probs$pred,
+  test_pheno        = test_pheno,
+  sample_id_column  = "Sample_ID",
+  true_test_labels  = "Histology",
+  mol_group         = "Group",
+  sub_group         = "Subgroup",
+  MYC_status        = "MYC",
+  MYCN_status       = "MYCN",
+  OS                = "OS",
+  follow_up         = "Follow_up",
+  Age               = "Age",
+  continuum         = "LCA",
+  heatmap_label     = "Support Vector Machine Model for classification of histopathology,\ntrained on 'Train non-FS', tested on and tested on non-CPR RNAseq cohorts",
+  heatmap_panel     = FALSE,
+  column_for_panel  = "LCA",
+  file_id           = "SVM_non_FS_test_RNA",
+  save_in           = file.path(path.expand(FS_dir))
+)
 
