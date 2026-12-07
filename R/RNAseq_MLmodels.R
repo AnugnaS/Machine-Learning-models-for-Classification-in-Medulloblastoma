@@ -5,8 +5,6 @@
 # This script includes loading of samplesheets and RNA count data, including pre split batch-corrected, pre-processed train and test sets and selected feature sets
 # Training RF, SVM , XGB models and testing them with custom functions (Custom_functions.R)
 # Splitting CPR NMB Cohort to train and test models on CPR cohorts
-# Integration of RNAseq count data with methylation beta values with SNF and training ML models on network features
-# 
 #==================================================================================================================#
 
 # ---- Load packages -----
