@@ -696,9 +696,12 @@ test_cs_ref_histo <- ComBat_ref(counts = as.matrix(test_counts),
                                  batch = test_pheno$Batch, 
                                  group = test_pheno$Histology)
 
-saveRDS(test_cs_ref_histo, file.path(path.expand(RNA_dir), "Test_RNAseq_keep_genes_bc.rds"))
 
-#----Train VST (after batch correction with ComBat-ref) onto Test VST--------
+test_RNAseq_bc<-DESeqDataSetFromMatrix(countData = test_cs_ref_histo,colData = test_pheno, design = ~ Group + Histology) 
+
+saveRDS(test_RNAseq_bc, file.path(path.expand(RNA_dir), "Test_RNAseq_keep_genes_bc.rds"))
+
+#----Train VST (after batch correction with ComBat-ref) onto Test VST-------- 
 
 RNA_dir<-"~/Thesis_models/RNA_dir/"
 
@@ -861,6 +864,8 @@ DGE_dir<-"~/Thesis_models/RNA_dir/DGE/"
 dir.create(DGE_dir, showWarnings = FALSE, recursive = TRUE)
 
 train_RNAseq<-readRDS(file.path(path.expand(RNA_dir),"Train_RNAseq_keep_genes.rds"))
+
+train_RNAseq<-DESeqDataSetFromMatrix(countData = readRDS(file.path(path.expand(RNA_dir),"Train_RNAseq_keep_genes.rds")), )
 
 test_RNAseq<-readRDS(file.path(path.expand(RNA_dir),"Test_RNAseq_keep_genes.rds"))
 
@@ -1089,7 +1094,7 @@ concordance_plot <- function(a, b, nm, lab_a = "NMB", lab_b = "non-CPR", padj_cu
          x = paste(lab_a, "shrunk log2FC"), y = paste(lab_b, "shrunk log2FC"),
          colour = NULL) +
     theme_bw()
-}
+} 
 
 # ---------------------------- Custom Function for DGE --------------------------
 
@@ -1099,9 +1104,9 @@ DGE_dir<-"~/Thesis_models/RNA_dir/DGE/"
 
 dir.create(DGE_dir, showWarnings = FALSE, recursive = TRUE)
 
-RNAseq_NMB<-readRDS(file.path(path.expand(RNA_dir), "RNAseq_NMB.rds"))
+train_RNAseq<-readRDS(file.path(path.expand(RNA_dir),"Train_RNAseq_keep_genes.rds"))
 
-RNAseq_combined<-readRDS(file.path(path.expand(RNA_dir), "RNAseq_combined.rds"))
+test_RNAseq<-readRDS(file.path(path.expand(RNA_dir),"Test_RNAseq_keep_genes.rds"))
 
 contrast_list <- list(
   DN_vs_CLA  = c("Histology", "DN",  "CLA"),
@@ -1522,7 +1527,7 @@ run_dge <- function(se, label, lfc_threshold, padj_cutoff, include_batch = TRUE)
   print(table(pheno_i$Group, pheno_i$Histology))
   
   full_model    <- ~ Batch + GH
-  
+   
   reduced_model <- ~ Batch + Group + Histology
   
   m_full <- model.matrix(full_model, pheno_i)
@@ -1618,6 +1623,8 @@ saveRDS(NMB$hits,     file.path(path.expand(DGE_dir), "NMB_sig_genes.rds"))
 
 saveRDS(Non_CPR$hits, file.path(path.expand(DGE_dir), "non_CPR_sig_genes.rds"))
 
+saveRDS(Non_CPR_bc$hits, file.path(path.expand(DGE_dir), "non_CPR_bc_sig_genes.rds"))
+
 saveRDS(list(NMB = NMB$tabs, non_CPR = Non_CPR$tabs),
         file.path(path.expand(DGE_dir), "all_DGE_tables.rds"))
 
@@ -1625,11 +1632,12 @@ saveRDS(list(NMB = NMB$tabs, non_CPR = Non_CPR$tabs),
 
 for (nm in names(contrast_list))
   ggsave(filename = file.path(DGE_dir, paste0("concordance_", nm, ".pdf")),
-         plot = concordance_plot(NMB$tabs[[nm]], Non_CPR$tabs[[nm]], nm, padj_cutoff = 0.05),
+         plot = concordance_plot(NMB$tabs[[nm]], Non_CPR_bc$tabs[[nm]], nm, padj_cutoff = 0.05),
          width = 6, height = 5.5)
 
 lrt_n <- as.data.frame(NMB$lrt)
-lrt_c <- as.data.frame(Non_CPR$lrt)
+
+lrt_c <- as.data.frame(Non_CPR_bc$lrt)
 
 shared <- intersect(rownames(lrt_n)[!is.na(lrt_n$padj)],
                     rownames(lrt_c)[!is.na(lrt_c$padj)])
@@ -1655,11 +1663,11 @@ common <- intersect(names(NMB$gh_tabs), names(Non_CPR$gh_tabs))
 common
 
 for (nm in common)
-  print(concordance_plot(NMB$gh_tabs[[nm]], Non_CPR$gh_tabs[[nm]], nm, padj_cutoff = 0.05))
+  print(concordance_plot(NMB$gh_tabs[[nm]], Non_CPR_bc$gh_tabs[[nm]], nm, padj_cutoff = 0.05))
 
 
 for (nm in common) {
-  a <- NMB$gh_tabs[[nm]];  b <- Non_CPR$gh_tabs[[nm]]
+  a <- NMB$gh_tabs[[nm]];  b <- Non_CPR_bc$gh_tabs[[nm]]
   m <- merge(a[, c("gene", "log2FC", "padj")], b[, c("gene", "log2FC", "padj")],
              by = "gene", suffixes = c(".n", ".c"))
   m <- m[complete.cases(m), ]
